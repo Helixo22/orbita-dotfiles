@@ -1,0 +1,14 @@
+#!/bin/sh
+# Torna alla configurazione salvata dal primo install.sh e, se c'è, riavvia Ambxst
+set -eu
+b=$(ls -d "$HOME"/.local/share/orbita/backup-* | head -1)
+[ -f "$b/.config/hypr/hyprland.lua" ] || { echo "No backup found in $b"; exit 1; }
+orbita-gioco off || true
+qs -c orbita kill 2>/dev/null || true; pkill -x hypridle || true; pkill -f 'cliphist -max-items' || true
+if [ -f "$b/nuovi" ]; then while read -r r; do case "$r" in .local/bin/*) ;; *) [ ! -L "$HOME/$r" ] || rm "$HOME/$r" ;; esac; done < "$b/nuovi"; fi
+(cd "$b" && find .config -type f -o -type l) | while read -r r; do cp -a "$b/$r" "$HOME/$r.orbita-nuovo"; mv -fT "$HOME/$r.orbita-nuovo" "$HOME/$r"; done
+gsettings set org.gnome.desktop.interface color-scheme "$(sed -n 1p "$b/gsettings")"
+gsettings set org.gnome.desktop.interface gtk-theme "$(sed -n 2p "$b/gsettings")"
+pkill -USR1 -x kitty || true
+hyprctl reload >/dev/null; if command -v ambxst >/dev/null; then setsid -f ambxst >/dev/null 2>&1; fi
+echo "Restored from $b"

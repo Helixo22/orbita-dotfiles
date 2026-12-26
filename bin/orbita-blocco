@@ -1,0 +1,105 @@
+#!/usr/bin/python3 -I
+"""Scheda musicale per il blocco schermo: disegna un PNG e ne stampa il percorso.
+Il testo del brano viene solo disegnato, mai interpretato da una shell."""
+import os, subprocess, sys, urllib.parse, urllib.request, hashlib
+from PIL import Image, ImageDraw, ImageFont
+
+RUN = os.path.join(os.environ["XDG_RUNTIME_DIR"], "orbita-blocco")
+OUT = os.path.join(RUN, "scheda.png")
+L, A = 880, 184                       # il doppio della misura a schermo
+FONT = "/usr/share/fonts/inter/Inter.ttc"
+
+
+def chiedi(*a):
+    try:
+        return subprocess.run(["playerctl", *a], capture_output=True, text=True, timeout=1).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def font(stile, corpo):
+    for i in range(40):
+        try:
+            f = ImageFont.truetype(FONT, corpo, index=i)
+        except OSError:
+            break
+        if f.getname()[0] == "Inter" and f.getname()[1].replace(" ", "") == stile:
+            return f
+    return ImageFont.load_default(corpo)
+
+
+def copertina(url):
+    """Solo file locali o https, massimo 5 MB."""
+    u = urllib.parse.urlparse(url)
+    if u.scheme == "file":
+        return Image.open(urllib.parse.unquote(u.path)).convert("RGB")
+    if u.scheme != "https":
+        return None
+    p = os.path.join(RUN, hashlib.sha256(url.encode()).hexdigest()[:20])
+    if not os.path.exists(p):
+        with urllib.request.urlopen(url, timeout=1) as r, open(p + ".x", "wb") as f:
+            f.write(r.read(5_000_000))
+        os.replace(p + ".x", p)
+    return Image.open(p).convert("RGB")
+
+
+def taglia(d, testo, f, largo):
+    testo = " ".join(testo.split())
+    if d.textlength(testo, font=f) <= largo:
+        return testo
+    while testo and d.textlength(testo + "…", font=f) > largo:
+        testo = testo[:-1]
+    return testo.rstrip() + "…"
+
+
+def disegna(stato, titolo, artista, url):
+    img = Image.new("RGBA", (L, A), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((0, 0, L - 1, A - 1), 56, fill=(7, 9, 15, 190), outline=(255, 255, 255, 44), width=2)
+    x = 44
+    try:
+        c = copertina(url) if url else None
+    except Exception:
+        c = None
+    if c:
+        q = min(c.size)
+        c = c.crop(((c.width - q) // 2, (c.height - q) // 2, (c.width + q) // 2, (c.height + q) // 2)).resize((128, 128), Image.LANCZOS)
+        m = Image.new("L", (512, 512), 0)
+        ImageDraw.Draw(m).rounded_rectangle((0, 0, 511, 511), 150, fill=255)
+        img.paste(c, (28, 28), m.resize((128, 128), Image.LANCZOS))
+        x = 184
+    f1, f2 = font("Bold", 38), font("SemiBold", 31)
+    largo = L - x - 130
+    d.text((x, 66 if artista else 92), taglia(d, titolo, f1, largo), font=f1, fill=(243, 245, 250), anchor="lm")
+    if artista:
+        d.text((x, 116), taglia(d, artista, f2, largo), font=f2, fill=(169, 179, 200), anchor="lm")
+    cx = L - 72
+    if stato == "Playing":
+        for dx in (-18, 6):
+            d.rounded_rectangle((cx + dx, 70, cx + dx + 13, 114), 4, fill=(243, 245, 250))
+    else:
+        d.polygon([(cx - 14, 68), (cx - 14, 116), (cx + 24, 92)], fill=(243, 245, 250))
+    return img
+
+
+def main():
+    os.makedirs(RUN, mode=0o700, exist_ok=True)
+    r = chiedi("metadata", "--format", "{{status}}\x1f{{title}}\x1f{{artist}}\x1f{{mpris:artUrl}}").rstrip("\n").split("\x1f")
+    firma = os.path.join(RUN, "firma")
+    nuova = "\x1f".join(r)
+    vecchia = open(firma).read() if os.path.exists(firma) and os.path.exists(OUT) else None
+    if nuova != vecchia:
+        ok = len(r) == 4 and r[1] and r[0] in ("Playing", "Paused")
+        img = disegna(*r) if ok else Image.new("RGBA", (L, A), (0, 0, 0, 0))
+        img.save(OUT + ".x", "PNG")
+        os.replace(OUT + ".x", OUT)
+        open(firma, "w").write(nuova)
+    print(OUT)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:          # il blocco schermo non deve mai dipendere da questa scheda
+        print(e, file=sys.stderr)
+        print(OUT)

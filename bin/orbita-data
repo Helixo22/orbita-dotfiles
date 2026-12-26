@@ -1,0 +1,3 @@
+#!/bin/sh
+# Data per il blocco schermo, sempre in inglese
+LC_ALL=C exec date '+%A %-d %B'

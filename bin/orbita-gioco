@@ -1,0 +1,26 @@
+#!/bin/sh
+# Parte di sistema della modalità prestazioni: profilo energetico e sfondo animato
+s="${XDG_RUNTIME_DIR:?}/orbita-gioco"; cfg="$HOME/.config/wp-penguin/config.json"
+exec 9>"$s.lock"; flock 9
+case "$1" in
+  on)
+    [ -e "$s" ] && exit 0
+    powerprofilesctl get > "$s" 2>/dev/null || echo balanced > "$s"
+    powerprofilesctl set performance
+    if [ -f "$cfg" ] && pgrep -f linux-wallpaperengine >/dev/null; then
+      jq -c '.stopped_monitors // []' "$cfg" > "$s.wp"
+      # wp-penguin attende 3 s per monitor: dopo 1 s si chiude quel che resta
+      (sleep 1; pkill -KILL -f 'linux-wallpaperengine --screen-root') 9>&- &
+      wp-penguin --stop; wait
+    fi ;;
+  off)
+    [ -e "$s" ] || exit 0
+    powerprofilesctl set "$(cat "$s")"
+    rm -f "$s"
+    if [ -f "$s.wp" ]; then
+      # rimette la lista com'era: il daemon e --restore tornano a gestire i monitor
+      t=$(mktemp "$cfg.XXXXXX") && jq --slurpfile m "$s.wp" '.stopped_monitors = $m[0]' "$cfg" > "$t" && chmod --reference="$cfg" "$t" && mv "$t" "$cfg"
+      rm -f "$s.wp"
+      wp-penguin --restore 9>&-
+    fi ;;
+esac

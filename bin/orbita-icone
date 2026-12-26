@@ -1,0 +1,18 @@
+#!/bin/sh
+# Qt non disegna maschere e filtri SVG: quelle icone uscirebbero con un quadrato nero.
+# Le converte una volta sola in PNG e stampa i nomi pronti, uno per riga.
+command -v rsvg-convert >/dev/null || exit 0
+da=/usr/share/icons/hicolor/scalable/apps
+a="${XDG_CACHE_HOME:-$HOME/.cache}/orbita/icone"
+mkdir -p "$a" || exit 1
+tema=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'")
+# se il tema scelto ha una sua icona vale quella
+suoi=$(find -L "$HOME/.local/share/icons/$tema/apps/scalable" "/usr/share/icons/$tema" -name '*.svg' -path '*app*' 2>/dev/null | sed 's|.*/||; s|\.svg$||' | sort -u)
+grep -lE '<(mask|filter)' "$da"/*.svg 2>/dev/null | while IFS= read -r f; do
+  n=$(basename "$f" .svg)
+  printf '%s\n' "$suoi" | grep -qxF -- "$n" && continue
+  if [ ! "$a/$n.png" -nt "$f" ]; then
+    rsvg-convert -w 128 -h 128 --keep-aspect-ratio "$f" -o "$a/$n.tmp" 2>/dev/null && mv "$a/$n.tmp" "$a/$n.png" || { rm -f "$a/$n.tmp"; continue; }
+  fi
+  printf '%s\n' "$n"
+done

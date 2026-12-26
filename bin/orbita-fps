@@ -1,0 +1,9 @@
+#!/bin/sh
+# Mostra/nasconde il counter FPS di MangoHud: MangoHud ricarica il config da solo quando cambia.
+# Allinea tutti i profili (anche quelli per-gioco) allo stato del config globale.
+g="$HOME/.config/MangoHud/MangoHud.conf"
+if grep -q '^no_display' "$g"; then from='^no_display'; to='#no_display'; else from='^#no_display'; to='no_display'; fi
+for f in "$HOME"/.config/MangoHud/*.conf; do
+  c=$(sed "s/$from/$to/" "$f")
+  printf '%s\n' "$c" > "$f"  # riscrittura in-place: stesso inode, il watcher di MangoHud lo vede
+done

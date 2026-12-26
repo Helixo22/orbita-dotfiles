@@ -1,0 +1,40 @@
+#!/bin/sh
+# Porta tema e accento nelle altre app: kitty, GTK, blocco schermo
+# uso: orbita-tema scuro|chiaro ACCENTO SU_ACCENTO ALFA SFONDO
+set -eu
+qui=$(dirname "$(readlink -f "$0")")/..; c="$HOME/.config/orbita"; mkdir -p "$c"
+acc=$(printf %s "$2" | sed 's/^#ff\(......\)$/#\1/'); su=$(printf %s "$3" | sed 's/^#ff\(......\)$/#\1/')
+if [ "$1" = scuro ]; then bg=#0E131F; fg=#F3F5FA; alto=#141A29; carta=#1B2233; schema=prefer-dark; gtk=adw-gtk3-dark
+else bg=#FAFBFD; fg=#121826; alto=#FFFFFF; carta=#FFFFFF; schema=prefer-light; gtk=adw-gtk3; fi
+
+{ cat "$qui/kitty/$1.conf"
+  printf 'cursor %s\nurl_color %s\nactive_border_color %s\nactive_tab_background %s\nactive_tab_foreground %s\nbackground_opacity %s\n' "$acc" "$acc" "$acc" "$acc" "$su" "$4"
+} > "$c/kitty.conf"
+pkill -USR1 -x kitty || true
+
+cat > "$c/gtk.css" <<CSS
+/* Generato da Orbita */
+@define-color accent_color $acc;
+@define-color accent_bg_color $acc;
+@define-color accent_fg_color $su;
+@define-color window_bg_color $bg;
+@define-color window_fg_color $fg;
+@define-color headerbar_bg_color $bg;
+@define-color headerbar_fg_color $fg;
+@define-color view_bg_color $bg;
+@define-color view_fg_color $fg;
+@define-color sidebar_bg_color $alto;
+@define-color sidebar_fg_color $fg;
+@define-color sidebar_backdrop_color $alto;
+@define-color popover_bg_color $alto;
+@define-color popover_fg_color $fg;
+@define-color dialog_bg_color $alto;
+@define-color dialog_fg_color $fg;
+@define-color card_bg_color $carta;
+@define-color card_fg_color $fg;
+CSS
+# GTK 4 può essere traslucido: solo lo sfondo della finestra ha colore, il resto è trasparente
+sed -e "s/window_bg_color $bg;/window_bg_color alpha($bg, $4);/" -e "s/\(headerbar\|view\|sidebar\)_bg_color .*/\1_bg_color transparent;/" "$c/gtk.css" > "$c/gtk4.css"
+ln -sfn "$(readlink -f "$qui")/quickshell/assets/sfondi/$5-scuro.jpg" "$c/sfondo.jpg"
+gsettings set org.gnome.desktop.interface color-scheme "$schema"
+[ -d "/usr/share/themes/$gtk" ] && gsettings set org.gnome.desktop.interface gtk-theme "$gtk" || true

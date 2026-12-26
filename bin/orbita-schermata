@@ -1,0 +1,12 @@
+#!/bin/sh
+# orbita-schermata area|monitor: file in Immagini e copia negli appunti
+d="$HOME/Pictures/Screenshots"; mkdir -p "$d"; f="$d/$(date +%Y-%m-%d-%H%M%S).png"
+if [ "$1" = area ]; then
+  sleep .15
+  g=$(slurp -b 0A101F88 -c FF9F7CFF -s 00000000 -w 2) || exit 0
+  grim -g "$g" "$f"
+else
+  grim -o "$(hyprctl -j activeworkspace | jq -r .monitor)" "$f"
+fi || exit 1
+wl-copy --type image/png < "$f"
+exec "$(dirname "$(readlink -f "$0")")/orbita-avviso-file" "Screenshot saved" "$f"

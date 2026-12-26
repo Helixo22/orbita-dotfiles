@@ -1,0 +1,7 @@
+__pycache__/
+*.bak*
+*.orbita-nuovo
+
+# personal leftovers, not part of Orbita
+/hypr/scripts/
+/quickshell/assets/app/kitty*.svg

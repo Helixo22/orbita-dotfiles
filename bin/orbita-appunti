@@ -1,0 +1,10 @@
+#!/bin/sh
+# Appoggio alla cronologia appunti (cliphist)
+d="${XDG_RUNTIME_DIR:?}/orbita-appunti"; a="$1"; shift
+case "$a" in
+  copia)   printf '%s\t' "$1" | cliphist decode | wl-copy ;;
+  elimina) cliphist list | awk -F'\t' -v i="$1" '$1==i' | cliphist delete; rm -f "$d/$1.png" ;;
+  miniature)
+    mkdir -p "$d"; chmod 700 "$d"
+    for i; do [ -s "$d/$i.png" ] || printf '%s\t' "$i" | cliphist decode | magick - -thumbnail 124x80^ "$d/$i.png" 2>/dev/null; done ;;
+esac

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Comandi della shell Orbita. Esempi: orbita apri cerca · orbita prestazioni
+scala() { # misura della shell scelta nelle Impostazioni
+  s=$(jq -r '.scala // 0.85' "$HOME/.config/orbita/impostazioni.json" 2>/dev/null); export QT_SCALE_FACTOR="${s:-0.85}"; }
+case "${1:-}" in
+  avvia)   scala; exec qs -c orbita -d --no-duplicate ;;
+  ferma)   exec qs -c orbita kill ;;
+  riavvia) qs -c orbita kill 2>/dev/null; sleep .4; scala; exec qs -c orbita -d ;;
+  log)     exec qs -c orbita log ;;
+  impostazioni) exec qs -c orbita ipc call orbita impostazioni "${2:-Appearance}" ;;
+  ""|-h|--help) echo "usage: orbita avvia|ferma|riavvia|log|apri NOME|chiudi|impostazioni [SEZIONE]|prestazioni|tema|registra|barra|stato" ;;
+  *)       exec qs -c orbita ipc call orbita "$@" ;;
+esac
