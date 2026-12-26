@@ -37,6 +37,8 @@ CSS
 # ALFA ha un 10% di trasparenza fissa pensato per kitty: qui si toglie, così con lo slider a 0 GTK 4 è opaco
 alfa_gtk=$(LC_ALL=C awk -v a="$4" 'BEGIN { a += .1; if (a > 1) a = 1; printf "%.2f", a }')
 sed -e "s/window_bg_color $bg;/window_bg_color alpha($bg, $alfa_gtk);/" -e "s/\(headerbar\|view\|sidebar\)_bg_color .*/\1_bg_color transparent;/" "$c/gtk.css" > "$c/gtk4.css"
+# Nautilus mette la classe .view sulla finestra: senza questa regola prende view_bg_color e resta senza sfondo
+printf 'window.background.view { background-color: @window_bg_color; }\n' >> "$c/gtk4.css"
 ln -sfn "$(readlink -f "$qui")/quickshell/assets/sfondi/$5-scuro.jpg" "$c/sfondo.jpg"
 gsettings set org.gnome.desktop.interface color-scheme "$schema"
 [ -d "/usr/share/themes/$gtk" ] && gsettings set org.gnome.desktop.interface gtk-theme "$gtk" || true
